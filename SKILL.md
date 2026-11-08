@@ -1,12 +1,45 @@
 ---
 name: use-chrome
-description: Drive the user's existing signed-in Chrome through the Playwright Agent CLI (`playwright-cli`), or a clean unauthenticated browser when a logged-out view is explicitly requested. Connects via the Playwright Extension (logged-in) or a fresh profile (clean). Uses `playwright-cli` shell commands through the agent's bash tool instead of an MCP server. Use when an agent needs Chrome tabs, a logged-in website, a logged-out/anonymous view, SERP navigation, or connection troubleshooting.
+description: Work in the user's existing signed-in Chrome, preferring the harness's native browser or computer-use tools when available, with Playwright Agent CLI as a fallback. Also supports a clean unauthenticated browser for an explicitly requested logged-out view or Google SERP checks. Use for Chrome tabs, signed-in websites, uploads, browser navigation, and connection troubleshooting.
 license: MIT
 ---
 
-# Use signed-in Chrome (via `playwright-cli`)
+# Use Chrome
 
-Drive Chrome with the [Playwright Agent CLI](https://playwright.dev/agent-cli/introduction) — `playwright-cli` from the `@playwright/cli` package. The agent issues `playwright-cli ...` commands through its `bash` tool. There is **no MCP server and no browser tool schemas in the prompt** — that is the point. To reuse the user's signed-in profile, attach through the [Playwright Extension](https://github.com/microsoft/playwright/blob/main/packages/extension/README.md) with `attach --extension=chrome` (the channel value is required; bare `--extension` fails on CLI 0.1.22).
+Use the user's existing signed-in Chrome for account work. Prefer the harness's
+native browser or computer-use tools when available; use the Playwright Agent CLI
+only when the native tools are unavailable or lack a required capability.
+
+## Choose the control method first
+
+1. Discover the browser/computer tools exposed by the current harness and read
+   their supplied documentation before using them. Tool names and APIs vary by
+   harness; do not assume an API from another runtime.
+2. Prefer native browser tools for web pages. Use native computer-use tools for
+   desktop controls or native dialogs when supported. Reuse the selected browser,
+   signed-in profile and relevant tab; follow the harness's setup, confirmation,
+   observation and completion requirements.
+3. For uploads, use the native browser's documented file-chooser/upload flow and
+   read its upload troubleshooting if needed. An upload failure in the CLI does
+   not establish that the native uploader is unavailable. Verify acceptance in
+   the destination UI before reporting success.
+4. Fall back to the CLI below only for a missing capability or unavailable native
+   tools. Do not run two controllers against the same tab concurrently. A denied
+   permission or security restriction is not a missing capability: follow the
+   selected tool's documented recovery or user handoff, without bypassing it.
+
+The signed-in versus clean-browser choice below applies to both control methods.
+All CLI commands, installation, tokens and relay cleanup in the later sections
+apply only when using the CLI fallback; do not configure them for a working native
+browser connection. Never copy cookies or profile files between control methods.
+
+## Playwright Agent CLI fallback
+
+Drive Chrome with the [Playwright Agent CLI](https://playwright.dev/agent-cli/introduction),
+`playwright-cli` from `@playwright/cli`, through the harness's shell tool. To reuse
+the signed-in profile, attach through the
+[Playwright Extension](https://github.com/microsoft/playwright/blob/main/packages/extension/README.md#readme)
+with `attach --extension=chrome` (CLI 0.1.22 requires the channel value).
 
 - **Install once:** `npm install -g @playwright/cli` (verify: `playwright-cli --version`). If a global install is not possible, `npx @playwright/cli` works the same way but is slower per call.
 - **Command reference on demand:** `playwright-cli --help` and `playwright-cli <cmd> --help`. For a resident, compact reference install the skill: `playwright-cli install --skills` (or `--skills=agents -g` for a shared install). Each harness has its own skill install path; do not assume OpenCode's applies elsewhere.
@@ -14,7 +47,7 @@ Drive Chrome with the [Playwright Agent CLI](https://playwright.dev/agent-cli/in
 
 ## Choosing the browser: logged-in (default) vs clean
 
-**Default to the user's logged-in Chrome.** Unless the user explicitly asks otherwise, attach to their existing signed-in profile through the extension — that is the rest of this skill. Most tasks need it.
+**Default to the user's logged-in Chrome.** Use the selected native tool's existing signed-in browser connection, or attach through the extension when using the CLI fallback. Most account tasks need this view.
 
 **Use a clean, unauthenticated browser only when the user asks for a logged-out view** — phrases like "use your own profile, not mine", "logged out", "a fresh profile", or "what a real visitor would see". A clean profile is a brand-new empty `user-data-dir`: no cookies, no Google account, no site sign-ins. Never copy the user's cookies, profile files, or tokens into it, and do not spoof browser identity to get around a login or security check.
 
@@ -27,7 +60,7 @@ reliably captcha'd by Google. Details: [references/google-serp.md](references/go
 
 Know which view you are serving. A **logged-in** Google session can show owner-only boxes that a real visitor never sees (e.g. a Search Console "Search performance for this query" panel marked "Visible only to you"). If the question is "what does a normal visitor see?", a logged-in SERP is *not* the answer — use the clean browser. When in doubt, ask.
 
-## Logged-in attach (default)
+## Logged-in CLI attach
 
 Attach to the running Chrome via the extension, reusing its sign-ins, cookies, and tabs:
 
@@ -92,7 +125,7 @@ For logged-out work, launch a standalone browser with a fresh empty profile, not
 - **Expect two harmless cosmetic things in the window** (do not "fix" them): the Chromium infobar "unsupported command-line flag: --disable-blink-features=AutomationControlled" (the CLI adds that flag to hide the automation banner, and Chromium warns about it — dismiss with ×), and a page that is narrower than a maximized window (`resize` sets the viewport, not the OS window; leftover space renders as gray). Details: [references/google-serp.md](references/google-serp.md).
 - **Save the full HTML per page and parse offline** rather than reading the live DOM through the relay — see the "Driving the page reliably" note and [references/google-serp.md](references/google-serp.md) for SERP specifics (paging, extraction, captcha detection, and capturing full HTML with `eval --raw` + shell redirect — `run-code` cannot write files).
 
-## Start with a connection check
+## CLI connection check
 
 If the requested Chrome tab is already accessible, just use it. Setup is only for a missing or failing connection. Identify the current harness and, for OpenCode, `python3 scripts/setup_opencode.py check` from this skill's directory verifies the CLI path **without reading cookies or tokens**: `playwright-cli` on PATH, the extension-token secret present, and the Playwright Extension installed in the profile. It proves the *CLI* is wired up; verify Chrome access by opening the requested site and checking the expected signed-in page.
 
@@ -146,4 +179,4 @@ you haven't confirmed.
 
 The extension token (`PLAYWRIGHT_MCP_EXTENSION_TOKEN`) can skip future connection approvals. It does not grant access to all tabs; Playwright still controls its own tab group. Have the user generate and enter a fresh token locally, without pasting it into chat or committing it. Store it in a secret file with mode `0600` — the default here is `~/.config/playwright-cli/extension-token` (created by this setup) — and feed it to the CLI with `export PLAYWRIGHT_MCP_EXTENSION_TOKEN="$(cut -d= -f2 "$HOME/.config/playwright-cli/extension-token")"` before `attach --extension=chrome`. Verify a **new** CLI process can open the signed-in page with no browser click before calling the setup unattended. Keep Chrome running in the signed-in profile. If the page fails to load, report the result and leave scheduling disabled.
 
-The token and extension options are documented in [Playwright's extension guide](https://github.com/microsoft/playwright/blob/main/packages/extension/README.md); CLI configuration and the full `PLAYWRIGHT_MCP_*` env list are in [the CLI configuration docs](https://playwright.dev/agent-cli/configuration).
+The token and extension options are documented in [Playwright's extension guide](https://github.com/microsoft/playwright/blob/main/packages/extension/README.md#readme); CLI configuration and the full `PLAYWRIGHT_MCP_*` env list are in [the CLI configuration docs](https://playwright.dev/agent-cli/configuration).
