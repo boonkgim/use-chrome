@@ -10,6 +10,16 @@ Use the user's existing signed-in Chrome for account work. Prefer the harness's
 native browser or computer-use tools when available; use the Playwright Agent CLI
 only when the native tools are unavailable or lack a required capability.
 
+## Just opening a page for the user to view
+
+When the user only wants to see a page or file in their browser ("open it",
+"show me", "let me view"), and the agent does not need to read or act on it, open
+it with the operating system's default handler and stop: `xdg-open <url-or-path>`
+on Linux, `open` on macOS, `start "" <url>` on Windows. Do not start a browser
+automation connection, attach Playwright, or take snapshots for a view-only
+request. Use the control methods below only when the task needs the agent to read,
+navigate, or interact with the page.
+
 ## Choose the control method first
 
 1. Discover the browser/computer tools exposed by the current harness and read
@@ -27,6 +37,13 @@ only when the native tools are unavailable or lack a required capability.
    tools. Do not run two controllers against the same tab concurrently. A denied
    permission or security restriction is not a missing capability: follow the
    selected tool's documented recovery or user handoff, without bypassing it.
+5. Try the native browser connection once per session. If that first attempt
+   finds no usable browser (for example, Codex CLI's "The browser access host
+   is unavailable", "Local browser access is unavailable for this chat",
+   "Browser is not available: chrome" or an empty browser list), treat native
+   tools as unavailable. Switch to the CLI fallback for the rest of the session
+   without retrying, restarting apps or troubleshooting the native connection.
+   Never inject access variables or patch plugin files to force it.
 
 The signed-in versus clean-browser choice below applies to both control methods.
 All CLI commands, installation, tokens and relay cleanup in the later sections
