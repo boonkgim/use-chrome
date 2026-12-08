@@ -90,7 +90,12 @@ playwright-cli -s=chrome attach --extension=chrome        # channel value is req
 # or another channel:  playwright-cli -s=chrome attach --extension=chrome-canary
 ```
 
-- Use one named session (`-s=chrome`) so "the current tab" survives across commands; do **not** re-attach per call (that resets tab context and causes connect/disconnect churn).
+- Use one named session (`-s=chrome`). Keep it attached while the user signs in,
+  completes device approval, or returns control. Detaching and reattaching can
+  start a new tab group without the original signed-in tab. The extension token
+  approves attachment automatically within its group. If the original tab is
+  outside that group, use the Welcome page’s **Allow & select** flow to reconnect
+  to it without reloading it.
 - `attach` reuses the browser that's already running; it does not open a new one. The first `playwright-cli -s=chrome snapshot` returns the accessibility tree of the current tab.
 - **Pass the channel inside the flag, never as the positional name.** `attach --extension=chrome` is correct; `attach chrome --extension=chrome` fails ("only one of [name], --cdp, --endpoint, or --extension can be specified") — the positional `[name]` is for attaching to a Playwright browser-server instance, not for the extension channel.
 - When done, wrap up per [Wrap up: closing the connection cleanly](#wrap-up-closing-the-connection-cleanly) — close the leftover **Welcome** relay tab while still attached, then `playwright-cli -s=chrome detach` (tears down the CLI session while leaving the user's Chrome running). Only `close` shuts a browser the CLI launched itself.
@@ -125,8 +130,16 @@ On banking portals (OCBC Internet Banking confirmed; treat other banks the same 
 
 The Welcome tab is the extension's **relay tab**, and closing it tears down the managed relay context. So close it **while still attached, as the final step** — you can't close it after `detach` (a re-attach just recreates it).
 
-1. While still attached, close any work tabs you opened and want gone: `tab-select <i>; tab-close` for each.
-2. Find the Welcome tab's index from `tab-list` (the `chrome-extension://…/connect.html` entry), `tab-select` it if it isn't already current, then `tab-close`. The CLI then reports "No open tabs" / "browser not open" — that is the expected end state, not an error.
+1. For sequential work, close each task-opened tab when its work is finished or
+   its blocker is recorded, before opening the next task tab. Keep the browser
+   connection attached. At wrap-up, use `tab-list` to close any remaining tabs
+   this task opened, including an initial `about:blank` tab created by attachment.
+   Preserve tabs that were already open or that the user wants to keep. Recheck
+   indices while tabs remain. Once `tab-close` reports `No open tabs`, skip to
+   `detach`. Running `tab-list` at that point can create another blank tab.
+2. If the Welcome tab remains in the tab list, select the
+   `chrome-extension://…/connect.html` entry and close it. The CLI may report
+   `No open tabs` or `browser not open` after that final close.
 3. `playwright-cli -s=chrome detach` for a clean teardown (a no-op once the context is gone).
 
 Do any remaining work **before** this last step: closing the relay tab ends the session. Verified (CLI 0.1.22 + Playwright Extension): `attach` (re)creates the Welcome tab as the current tab; `detach` leaves it open; `tab-close` on that relay tab tears down the managed context, leaving Chrome running without the stray tab.
