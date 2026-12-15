@@ -17,12 +17,13 @@ user's active window whenever the tool and site support it. Background means
 Chrome stays open with its normal UI and profile. It does not mean headless
 Chrome or a separate profile.
 
-- Use a background tab and avoid activating tabs or raising the Chrome window
-  for routine navigation, reading, editing, verification, or cleanup.
-- If an action stalls, first use the existing tab's DOM or locator operations.
-  Activate the tab or bring Chrome forward only for the step that requires it,
-  such as a focus-dependent site control, a native dialog, a user handoff, or
-  a request to show the page. Resume background work afterward when supported.
+- Keep Chrome behind the user's active window for routine work, including
+  verification and cleanup. Avoid commands that activate Chrome just to refresh
+  a snapshot, navigate, or read more rows.
+- If a necessary step stalls, try the existing tab's background DOM or locator
+  controls and other available readbacks first. Bring Chrome forward only when
+  the step still requires focus or the user asks to see the page. Limit the
+  foreground interaction to that step and resume background work when supported.
 
 ## Just opening a page for the user to view
 
@@ -125,7 +126,8 @@ Navigate inside the user's browser with:
 - `goto <url>` — navigate the current tab.
 - `tab-new [url]` / `tab-list` — open or inspect tabs in the extension's group.
   Use the existing task tab when possible. `tab-select <i>` can activate Chrome,
-  so use it only to switch task tabs when needed or recover a focus-dependent step.
+  so use it only when a necessary tab switch or focus-dependent step has no
+  working background route. Follow any stricter user instructions for the task.
 - `snapshot`, `find`, and the action commands — as usual, on whatever tab is current.
 
 **Verify you are in the user's browser before site-specific work.** A sign-in form, a "logged out" marketing landing, or a `tab-list` with only the page you just opened means you are in a CLI-launched clean context: stop, `close` the launched browser, re-`attach`, and navigate with `goto`. The positive proof is a signed-in landing (an inbox, an account dashboard, an app workspace). A sign-in page on one site can also simply mean *that site* is not signed into the profile — check `tab-list` and try a second site before concluding the connection failed.
